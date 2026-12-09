@@ -1,0 +1,1 @@
+import {Mic} from 'lucide-react';export function MicButton({onClick}:{onClick:()=>void}){return <button className="mic" onClick={onClick} aria-label="Voice input unavailable in this demo"><Mic size={19}/> Talk instead <span className="ankur" aria-hidden="true">♧</span></button>}
