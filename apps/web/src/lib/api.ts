@@ -1,4 +1,5 @@
 export const MOCK = import.meta.env.VITE_MOCK !== 'false';
+export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || '').replace(/\/$/, '');
 export type Log = {time:string; message:string};
 export type Result = {status:'shortlist_ready'|'uncertain'|'unknown_photo'|'poor_quality'|'unsupported_crop'|'error'|'timeout'; candidates?:string[]};
 export function logger(add:(m:string)=>void, message:string){console.info('[KisanTriage]',message); add(message)}
@@ -17,4 +18,19 @@ export async function uploadPhoto(blob:Blob, session:string, slow:boolean, log:(
   }catch(e){clearTimeout(timer);log(`upload ${e instanceof DOMException&&e.name==='AbortError'?'timeout':'failed'} · ${String(e)} · ${Math.round(performance.now()-started)} ms elapsed`);if(attempt===2){return {status:e instanceof DOMException&&e.name==='AbortError'?'timeout':'error'}};await new Promise(r=>setTimeout(r,500));}
  }
  return {status:'timeout'};
+}
+export async function transcribeVoice(blob:Blob, log:(m:string)=>void):Promise<string>{
+ const base64=await new Promise<string>((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>{const res=String(reader.result||'');const idx=res.indexOf(',');resolve(idx>=0?res.slice(idx+1):res);};
+  reader.onerror=()=>reject(new Error('Audio encoding failed'));
+  reader.readAsDataURL(blob);
+ });
+ const endpoint=`${API_BASE}/api/voice`;
+ log(`voice upload start · POST ${endpoint}`);
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audio_base64:base64,mime_type:blob.type||'audio/webm'})});
+ const data=await response.json().catch(()=>({}));
+ log(`voice response · ${response.status}`);
+ if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
+ return String(data.text||'').trim();
 }
